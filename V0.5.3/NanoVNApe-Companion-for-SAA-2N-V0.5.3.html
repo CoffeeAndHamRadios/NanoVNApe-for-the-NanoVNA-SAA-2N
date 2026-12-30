@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NanoVNApe Companion for SAA-2N V0.5.3</title>
+<!-- NanoVNApe Companion for SAA-2N, by TheSmokinApe. GPL v3 or later. The link is described in nape/live.hpp. -->
+<style>
+  :root {
+    --bg: #0B0F14; --panel: #151B23; --panel2: #10151C; --border: #263040; --border2: #34405A;
+    --text: #E8EDF2; --muted: #A9B4C2; --dim: #6B7686;
+    --amber: #F5A524; --amber-bg: #2A2010; --emerald: #7EE0A1; --emerald-bg: #12301F;
+    --cyan: #5CC8E8; --rose: #FF8A65; --rose-bg: #3A1A10; --violet: #B39DFF;
+    --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 22px; border-bottom: 1px solid var(--border); background: var(--panel2); flex-wrap: wrap; }
+  .brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-family: var(--mono); font-size: 20px; letter-spacing: 0.5px; color: var(--amber); }
+  .brand span { color: var(--muted); font-size: 13px; }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border); font-family: var(--mono); font-size: 12px; color: var(--muted); background: var(--panel); }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); display: inline-block; }
+  .pill.on { color: var(--emerald); border-color: #2D5A40; background: var(--emerald-bg); }
+  .pill.on i { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+  .pill.busy { color: var(--amber); border-color: #5A4420; background: var(--amber-bg); }
+  .pill.busy i { background: var(--amber); }
+  .pill.err { color: var(--rose); border-color: #5A2E20; background: var(--rose-bg); }
+  .pill.err i { background: var(--rose); }
+
+  main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; padding: 18px 22px; align-items: start; }
+  @media (max-width: 980px) { main { grid-template-columns: minmax(0, 1fr); } }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+  button { font-family: var(--sans); font-size: 14px; font-weight: 600; color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 9px 14px; cursor: pointer; min-height: 40px; }
+  button:hover:not(:disabled) { border-color: var(--border2); background: #1A2230; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  button.primary { background: var(--amber); color: #1A1206; border-color: var(--amber); }
+  button.primary:hover:not(:disabled) { background: #FFB43C; border-color: #FFB43C; }
+  button.ghost { background: transparent; color: var(--muted); font-weight: 500; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; border-right: 1px solid var(--border); font-family: var(--mono); font-size: 13px; padding: 9px 12px; }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--amber-bg); color: var(--amber); }
+  .spacer { flex: 1; }
+  label.check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; cursor: pointer; user-select: none; }
+  label.check input { accent-color: var(--amber); width: 16px; height: 16px; }
+
+  .stage { background: radial-gradient(ellipse at top, #141B25 0%, #0D1218 70%); border: 1px solid var(--border); border-radius: 14px; padding: 22px; display: flex; justify-content: safe center; overflow: auto; }
+  .bezel { position: relative; margin: 0 auto; flex: none; padding: 12px; background: #05070A; border-radius: 10px; border: 1px solid #1E2633; box-shadow: 0 10px 40px rgba(0,0,0,0.55), inset 0 0 0 1px #0B0F14; line-height: 0; }
+  canvas#screen { display: block; image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; touch-action: none; background: #000; }
+  canvas#screen.off { cursor: default; }
+  .tap { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid var(--amber); pointer-events: none; animation: tap 0.5s ease-out forwards; }
+  @keyframes tap { from { transform: scale(0.4); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+  .coords { margin-top: 10px; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--dim); min-height: 16px; }
+
+  aside { display: flex; flex-direction: column; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .stat .v { font-family: var(--mono); font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .stat .v.amber { color: var(--amber); } .stat .v.cyan { color: var(--cyan); }
+  ol.steps { margin: 0; padding-left: 20px; color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+  ol.steps b { color: var(--text); font-weight: 600; }
+  .log { font-family: var(--mono); font-size: 11.5px; color: var(--muted); max-height: 190px; overflow-y: auto; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+  .log .e { color: var(--rose); } .log .ok { color: var(--emerald); } .log .c { color: var(--cyan); }
+  .banner { display: none; margin: 18px 22px 0; padding: 12px 16px; border-radius: 10px; border: 1px solid #5A2E20; background: var(--rose-bg); color: #FFD3C4; font-size: 14px; line-height: 1.5; }
+  .banner.show { display: block; }
+  .keys { font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+  kbd { font-family: var(--mono); font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border2); background: var(--panel2); color: var(--text); }
+  footer { padding: 12px 22px 18px; color: var(--dim); font-size: 12px; font-family: var(--mono); border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>NanoVNApe Companion <span style="font-weight:400;opacity:.6">V0.5.3</span></h1>
+    <span>Live screen of your SAA-2N over USB. Click the screen to tap it.</span>
+  </div>
+  <div class="pill" id="pill"><i></i><span id="pillText">Not connected</span></div>
+</header>
+
+<div class="banner" id="unsupported">
+  <b>This browser can't talk to USB serial devices.</b> Open this file in Chrome or Edge on a Mac, Windows, Linux or ChromeOS computer. Safari, Firefox and iPhone or iPad browsers don't support it.
+</div>
+
+<main>
+  <section>
+    <div class="toolbar">
+      <button class="primary" id="btnConnect">Connect</button>
+      <button id="btnRefresh" disabled title="Draw the whole screen again (R). In Expert this closes an open menu.">Refresh screen</button>
+      <button id="btnPng" title="Save the screen as a PNG file (S)">Save PNG</button>
+      <button id="btnS1p" disabled title="Save the sweep the NanoVNA is showing as a Touchstone S1P file (S11)">Save S1P</button>
+      <button id="btnS2p" disabled title="Save the sweep as a Touchstone S2P file (S11 and S21; S21 needs a THRU calibration)">Save S2P</button>
+      <div class="spacer"></div>
+      <div class="seg" id="zoom" role="group" aria-label="Zoom">
+        <button data-z="1">1×</button><button data-z="1.5">1.5×</button><button data-z="2">2×</button><button data-z="fit" aria-pressed="true">Fit</button>
+      </div>
+      <label class="check"><input type="checkbox" id="chkTaps" checked> Show taps</label>
+    </div>
+    <div class="stage" id="stage">
+      <div class="bezel" id="bezel">
+        <canvas id="screen" class="off" width="480" height="320" aria-label="SAA-2N screen"></canvas>
+      </div>
+    </div>
+    <div class="coords" id="coords"></div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Link</h2>
+      <div class="stats">
+        <div class="stat"><div class="k">Updates / s</div><div class="v amber" id="sUpd">0</div></div>
+        <div class="stat"><div class="k">Data, KB/s</div><div class="v cyan" id="sKbs">0</div></div>
+        <div class="stat"><div class="k">Taps sent</div><div class="v" id="sTaps">0</div></div>
+        <div class="stat"><div class="k">Resyncs</div><div class="v" id="sRes">0</div></div>
+      </div>
+    </div>
+    <div class="card" id="howto">
+      <h2>How to connect</h2>
+      <ol class="steps">
+        <li>Connect the SAA-2N to this computer with a USB data cable and switch it on.</li>
+        <li>Close NanoVNA-Saver or any other program that is using it.</li>
+        <li>Click <b>Connect</b> and pick the NanoVNA. <a href="#" id="anyPort" style="color:var(--cyan)">Not in the list? Show every device</a></li>
+        <li>Click the screen to tap it. Drag works too.</li>
+        <li><b>Save S1P</b> or <b>Save S2P</b> saves the sweep the NanoVNA is showing, with its calibration applied.</li>
+      </ol>
+      <details style="margin-top:10px;font-size:13px;line-height:1.5"><summary style="cursor:pointer;color:var(--cyan)">Windows: still not in the list?</summary>
+        <p>Windows may have installed only part of a Cypress driver, without a COM port. Try one of these:</p>
+        <ol class="steps"><li>Windows Update, Advanced options, Optional updates, Driver updates: install <b>Cypress - Ports</b> if it's there.</li>
+        <li>Or in Device Manager, right-click <b>USB to UART Adapter</b>, then Update driver, Browse my computer, Let me pick from a list, <b>USB Serial Device</b>.</li></ol>
+        <p>Then unplug the SAA-2N, plug it back in, and restart the browser. The manual has more detail.</p></details>
+    </div>
+    <div class="card">
+      <h2>Keys</h2>
+      <div class="keys"><kbd>S</kbd> save PNG &nbsp; <kbd>P</kbd> save S1P &nbsp; <kbd>T</kbd> save S2P &nbsp; <kbd>R</kbd> refresh screen &nbsp; <kbd>1</kbd> <kbd>2</kbd> <kbd>F</kbd> zoom</div>
+    </div>
+    <div class="card">
+      <h2>Activity</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </aside>
+</main>
+
+<footer>NanoVNApe Companion for SAA-2N V0.5.3 by TheSmokinApe · needs NanoVNApe for SAA-2N V0.5 or later · Chrome or Edge, opened from your disk</footer>
+
+<script>
+"use strict";
+(() => {
+  const W = 480, H = 320;
+  const $ = (id) => document.getElementById(id);
+  const canvas = $("screen"), ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(W, H);
+  const px = new Uint32Array(img.data.buffer);
+  // RGB565 (as the NanoVNA sends it: high byte first) -> canvas RGBA (little endian 0xAABBGGRR)
+  const LUT = new Uint32Array(65536);
+  for (let v = 0; v < 65536; v++) {
+    const r5 = v >> 11, g6 = (v >> 5) & 63, b5 = v & 31;
+    const r = (r5 << 3) | (r5 >> 2), g = (g6 << 2) | (g6 >> 4), b = (b5 << 3) | (b5 >> 2);
+    LUT[v] = (0xFF000000 | (b << 16) | (g << 8) | r) >>> 0;
+  }
+
+  // ---------- log and status ----------
+  const logEl = $("log");
+  function log(msg, cls) {
+    const t = new Date().toTimeString().slice(0, 8);
+    const d = document.createElement("div");
+    if (cls) d.className = cls;
+    d.textContent = t + "  " + msg;
+    logEl.appendChild(d);
+    while (logEl.childNodes.length > 200) logEl.removeChild(logEl.firstChild);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+  function status(text, kind) {
+    const p = $("pill");
+    p.className = "pill" + (kind ? " " + kind : "");
+    $("pillText").textContent = text;
+  }
+
+  // ---------- placeholder screen ----------
+  function placeholder(line2) {
+    ctx.fillStyle = "#0B0F14"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#263040"; ctx.lineWidth = 1;
+    for (let x = 0; x <= W; x += 40) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
+    for (let y = 0; y <= H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#F5A524"; ctx.font = "bold 22px " + getComputedStyle(document.body).getPropertyValue("--mono");
+    ctx.fillText("NanoVNApe Companion", W / 2, H / 2 - 10);
+    ctx.fillStyle = "#A9B4C2"; ctx.font = "14px " + getComputedStyle(document.body).getPropertyValue("--sans");
+    ctx.fillText(line2, W / 2, H / 2 + 20);
+    const d = ctx.getImageData(0, 0, W, H); img.data.set(d.data);
+  }
+  placeholder("Not connected");
+
+  let dirty = false;
+  function markDirty() { if (!dirty) { dirty = true; requestAnimationFrame(() => { dirty = false; ctx.putImageData(img, 0, 0); }); } }
+
+  // ---------- packets from the SAA-2N (see nape/live.hpp) ----------
+  // Before the live screen starts, "reply" collects plain answers. After that everything is packets:
+  // a5 5a 01 filled box, a5 5a 02 run-length picture, a5 5a 03 sweep.
+  let buf = new Uint8Array(1 << 18), head = 0, tail = 0, live = false;
+  let replyWant = 0, replyDone = null, sweepDone = null;
+  const st = { bytes: 0, upd: 0, taps: 0, resync: 0 };
+  function push(chunk) {
+    st.bytes += chunk.length;
+    if (tail + chunk.length > buf.length) {
+      const have = tail - head;
+      if (have + chunk.length > buf.length) {
+        const nb = new Uint8Array(Math.max(buf.length * 2, have + chunk.length + 65536));
+        nb.set(buf.subarray(head, tail)); buf = nb;
+      } else buf.copyWithin(0, head, tail);
+      head = 0; tail = have;
+    }
+    buf.set(chunk, tail); tail += chunk.length;
+    if (live) { while (packet()); if (head === tail) head = tail = 0; }
+    else if (replyDone && tail - head >= replyWant) { const f = replyDone; replyDone = null; f(buf.slice(head, head + replyWant)); head = tail = 0; }
+  }
+  const u16 = (o) => buf[o] | (buf[o + 1] << 8);
+  function skip() { head++; if (!skip.on) { skip.on = true; st.resync++; } return true; }
+  // Takes one packet, or one stray byte. False when the rest hasn't arrived yet.
+  function packet() {
+    const left = tail - head;
+    if (!left) return false;
+    if (buf[head] !== 0xa5) return skip();
+    if (left < 3) return false;
+    const type = buf[head + 2];
+    if (buf[head + 1] !== 0x5a || type < 1 || type > 3) return skip();
+    if (type === 3) return sweepPacket(left);
+    if (left < 13) return false;
+    const x = u16(head + 3), y = u16(head + 5), w = u16(head + 7), h = u16(head + 9);
+    if (!w || !h || x + w > W || y + h > H) return skip();
+    let p = head + 11;
+    if (type === 1) {
+      const c = LUT[(buf[p] << 8) | buf[p + 1]]; p += 2;
+      for (let r = 0; r < h; r++) px.fill(c, (y + r) * W + x, (y + r) * W + x + w);
+    } else {
+      const total = w * h;
+      let n = 0, q = p;
+      while (n < total) { if (q + 3 > tail) return false; if (!buf[q]) return skip(); n += buf[q]; q += 3; }
+      if (n !== total) return skip();
+      let i = 0;
+      for (; p < q; p += 3) {
+        const c = LUT[(buf[p + 1] << 8) | buf[p + 2]];
+        for (let k = buf[p]; k > 0; k--, i++) px[(y + ((i / w) | 0)) * W + x + i % w] = c;
+      }
+    }
+    head = p; skip.on = false; st.upd++; markDirty();
+    return true;
+  }
+  function sweepPacket(left) {
+    if (left < 23) return false;
+    const n = u16(head + 3);
+    if (n < 2 || n > 1024) return skip();
+    if (left < 23 + 16 * n) return false;
+    const v = new DataView(buf.buffer, buf.byteOffset + head, 23 + 16 * n), pts = [];
+    const start = Number(v.getBigUint64(7, true)), step = Number(v.getBigUint64(15, true));
+    for (let i = 0, o = 23; i < n; i++, o += 16) pts.push([start + i * step, v.getFloat32(o, true), v.getFloat32(o + 4, true), v.getFloat32(o + 8, true), v.getFloat32(o + 12, true)]);
+    const cal = v.getUint16(5, true);
+    head += 23 + 16 * n; skip.on = false;
+    if (sweepDone) { const f = sweepDone; sweepDone = null; f({ cal, pts }); }
+    return true;
+  }
+
+  // ---------- serial ----------
+  let port = null, reader = null, writer = null, connected = false, wq = Promise.resolve();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  function send(bytes) {
+    if (!writer) return Promise.resolve();
+    const w = writer;
+    wq = wq.then(() => w.write(Uint8Array.from(bytes))).catch((e) => { if (connected) log("Write failed: " + e.message, "e"); });
+    return wq;
+  }
+  function ask(bytes, n, ms) {
+    return new Promise((resolve) => {
+      head = tail = 0; replyWant = n;
+      const t = setTimeout(() => { replyDone = null; resolve(null); }, ms);
+      replyDone = (r) => { clearTimeout(t); resolve(r); };
+      send(bytes);
+    });
+  }
+  const LIVE_ON = [0x20, 0xed, 1], LIVE_OFF = [0x20, 0xed, 0];
+
+  async function connect(anyPort) {
+    try {
+      status("Choosing port", "busy");
+      port = await navigator.serial.requestPort({ filters: anyPort ? [] : [{ usbVendorId: 0x04b4, usbProductId: 0x0008 }] });
+    } catch (e) {
+      status("Not connected"); log(e.name === "NotFoundError" ? "No device chosen" : e.message, "e");
+      return;
+    }
+    $("btnConnect").disabled = true;
+    try {
+      status("Opening", "busy");
+      await port.open({ baudRate: 115200, bufferSize: 1 << 16 });
+    } catch (e) {
+      status("In use", "err"); $("btnConnect").disabled = false;
+      log("Couldn't open it. Close NanoVNA-Saver or any other program using the NanoVNA, then try again.", "e");
+      port = null; return;
+    }
+    writer = port.writable.getWriter();
+    connected = true; live = false; head = tail = 0; replyDone = sweepDone = null; busy = false; wq = Promise.resolve();
+    readLoop();
+    // A page that was closed may have left the live screen on: stop it and let that drain first
+    await send([0, 0, 0, 0, 0, 0, 0, 0, ...LIVE_OFF]);
+    await wait(300);
+    const id = await ask([0x10, 0xf0, 0x10, 0xf1, 0x10, 0xf2, 0x10, 0xf3, 0x10, 0xf4, 0x10, 0xec], 6, 5000);
+    $("btnConnect").disabled = false;
+    if (!connected) return;
+    let bad = "";
+    if (!id) bad = "It didn't answer. Switch it off and on, then try again.";
+    else if (id[0] !== 2) bad = "That isn't an SAA-2N.";
+    else if (id[3] === 0xff) bad = "It's in update mode. Switch it off and on, then try again.";
+    else if (id[5] !== 1) bad = "It needs NanoVNApe for SAA-2N V0.5 or later. Update it with NanoVNApe Flasher.";
+    if (bad) { await disconnect(false, true); status("Not connected", "err"); log(bad, "e"); placeholder(bad); ctx.putImageData(img, 0, 0); return; }
+    $("btnConnect").textContent = "Disconnect"; $("btnConnect").classList.remove("primary");
+    $("btnRefresh").disabled = false; canvas.classList.remove("off");
+    $("howto").style.display = "none";
+    head = tail = 0; live = true; setSaveButtons();
+    await send(LIVE_ON);
+    status("Connected", "on"); log("Connected, live screen on", "ok");
+  }
+
+  async function readLoop() {
+    const p = port;
+    while (p.readable && connected && port === p) {
+      const rd = reader = p.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await rd.read();
+          if (done) break;
+          if (value && value.length) push(value);
+        }
+      } catch (e) {
+        if (connected) log("Read error: " + e.message, "e");
+      } finally {
+        try { rd.releaseLock(); } catch (_) {}
+      }
+      if (!connected) break;
+      await wait(50);
+    }
+  }
+
+  async function disconnect(lost, quiet) {
+    if (!port) return;
+    const p = port;
+    if (!lost && live) { await Promise.race([send([0x22, 0xe0, 0xff, 0xff, 0, 0, ...LIVE_OFF]), wait(500)]); await wait(120); }
+    connected = false; live = false; down = false;
+    try { if (reader) await reader.cancel(); } catch (_) {}
+    try { if (writer) writer.releaseLock(); } catch (_) {}
+    try { await p.close(); } catch (_) {}
+    port = null; writer = null; reader = null;
+    $("btnConnect").textContent = "Connect"; $("btnConnect").classList.add("primary"); $("btnConnect").disabled = false;
+    $("btnRefresh").disabled = true; canvas.classList.add("off"); replyDone = null; busy = false; setSaveButtons();
+    if (sweepDone) { const f = sweepDone; sweepDone = null; f(null); }
+    $("howto").style.display = "";
+    status(lost ? "Unplugged" : "Not connected", lost ? "err" : "");
+    if (!quiet) log(lost ? "The SAA-2N was unplugged or switched off" : "Disconnected", lost ? "e" : null);
+  }
+
+  // ---------- touch ----------
+  let down = false, downAt = 0, lastMove = 0, lastXY = [0, 0];
+  function toScreen(ev) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor((ev.clientX - r.left) / r.width * W), y = Math.floor((ev.clientY - r.top) / r.height * H);
+    return [Math.max(0, Math.min(W - 1, x)), Math.max(0, Math.min(H - 1, y))];
+  }
+  function ripple(ev) {
+    if (!$("chkTaps").checked) return;
+    const b = $("bezel").getBoundingClientRect(), t = document.createElement("div");
+    t.className = "tap"; t.style.left = (ev.clientX - b.left) + "px"; t.style.top = (ev.clientY - b.top) + "px";
+    $("bezel").appendChild(t); setTimeout(() => t.remove(), 600);
+  }
+  function finger(xy) { send([0x22, 0xe0, xy[0] & 255, xy[0] >> 8, xy[1] & 255, xy[1] >> 8]); }
+  canvas.addEventListener("pointerdown", (ev) => {
+    if (!live || ev.button > 0) return;
+    ev.preventDefault();
+    canvas.setPointerCapture(ev.pointerId);
+    down = true; downAt = performance.now(); lastXY = toScreen(ev);
+    finger(lastXY); st.taps++; ripple(ev);
+  });
+  canvas.addEventListener("pointermove", (ev) => {
+    const xy = toScreen(ev);
+    $("coords").textContent = "x " + xy[0] + "   y " + xy[1];
+    if (!down) return;
+    const now = performance.now();
+    if (now - lastMove < 60 || (xy[0] === lastXY[0] && xy[1] === lastXY[1])) return;
+    lastMove = now; lastXY = xy;
+    finger(xy);
+  });
+  canvas.addEventListener("pointerleave", () => { $("coords").textContent = ""; });
+  function up(ev) {
+    if (!down) return;
+    down = false;
+    setTimeout(() => send([0x22, 0xe0, 0xff, 0xff, 0, 0]), Math.max(0, 90 - (performance.now() - downAt)));   // let it see the press first
+  }
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+
+  // ---------- zoom ----------
+  let zoom = "fit";
+  function applyZoom() {
+    let z = zoom === "fit" ? 0 : parseFloat(zoom);
+    if (!z) {
+      const s = $("stage"), avail = s.parentElement.clientWidth - 48 - 26 - 2, availH = window.innerHeight - s.getBoundingClientRect().top - 120;
+      z = Math.max(0.5, Math.min(avail / W, Math.max(availH, 200) / H));
+    }
+    canvas.style.width = Math.round(W * z) + "px"; canvas.style.height = Math.round(H * z) + "px";
+    document.querySelectorAll("#zoom button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.z === zoom ? "true" : "false"));
+  }
+  $("zoom").addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (b) { zoom = b.dataset.z; applyZoom(); } });
+  window.addEventListener("resize", () => { if (zoom === "fit") applyZoom(); });
+  applyZoom();
+
+  // ---------- buttons and keys ----------
+  function savePng() {
+    ctx.putImageData(img, 0, 0);
+    canvas.toBlob((blob) => {
+      const d = new Date(), p = (n) => String(n).padStart(2, "0");
+      const name = "NanoVNApe screen " + d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + ".png";
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      log("Saved " + name, "ok");
+    }, "image/png");
+  }
+  // ---------- Save S1P / S2P ----------
+  // The SAA-2N sends the next complete sweep, with its calibration applied, in between screen updates.
+  let busy = false;
+  function setSaveButtons() { $("btnS1p").disabled = $("btnS2p").disabled = !live || busy; }
+  function stamp() {
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  }
+  function fmtHz(f) { return f >= 1e6 ? (f / 1e6).toFixed(3).replace(/\.?0+$/, "") + " MHz" : (f / 1e3).toFixed(1).replace(/\.0$/, "") + " kHz"; }
+  function rows(text) { return text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length); }
+  async function saveSnp(two) {
+    if (!live || busy) return;
+    busy = true; setSaveButtons();
+    const kind = two ? "S2P" : "S1P";
+    log("Waiting for a complete sweep for " + kind, "c");
+    try {
+      const r = await new Promise((resolve) => {
+        const t = setTimeout(() => { sweepDone = null; resolve(null); }, 20000);
+        sweepDone = (v) => { clearTimeout(t); resolve(v); };
+        send([0x18, 0x31, 0]);
+      });
+      if (!r) throw new Error("no sweep arrived");
+      const n = r.pts.length, on = (r.cal & 0x100) !== 0, thru = (r.cal & 8) !== 0;
+      if (r.pts.some((p) => !p.every(isFinite))) throw new Error("the sweep wasn't complete");
+      const note = !on ? "No calibration in use: readings are not corrected" : two && !thru ? "S11 corrected. S21 NOT corrected: the calibration has no THRU" : "Corrected with the calibration in use";
+      const out = ["! Created by NanoVNApe Companion for SAA-2N V0.5.3 " + stamp(),
+                   "! " + n + " points, " + fmtHz(r.pts[0][0]) + " to " + fmtHz(r.pts[n - 1][0]) + (two ? ", S12 and S22 not measured (written as 0)" : ""),
+                   "! " + note, "# Hz S RI R 50"];
+      const g = (v) => v.toPrecision(8);
+      for (const p of r.pts) out.push(p[0] + " " + g(p[1]) + " " + g(p[2]) + (two ? " " + g(p[3]) + " " + g(p[4]) + " 0 0 0 0" : ""));
+      const text = out.join("\r\n") + "\r\n", name = "NanoVNApe sweep " + stamp() + (two ? ".s2p" : ".s1p");
+      const el = document.createElement("a"); el.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); el.download = name;
+      document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 2000);
+      log("Saved " + name + " (" + n + " points)", "ok");
+      if (!on || (two && !thru)) log(note, "e");
+    } catch (e) {
+      log(kind + " not saved: " + e.message, "e");
+    }
+    busy = false; setSaveButtons();
+  }
+
+  function refresh() { if (live) { log("Drawing the whole screen again", "c"); send(LIVE_ON); } }
+  $("btnConnect").addEventListener("click", (ev) => { if (connected) disconnect(false); else connect(ev.altKey); });
+  $("anyPort").addEventListener("click", (ev) => { ev.preventDefault(); if (!connected) connect(true); });
+  $("btnRefresh").addEventListener("click", refresh);
+  $("btnPng").addEventListener("click", savePng);
+  $("btnS1p").addEventListener("click", () => saveSnp(false));
+  $("btnS2p").addEventListener("click", () => saveSnp(true));
+  document.addEventListener("keydown", (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey || /INPUT|TEXTAREA/.test(ev.target.tagName)) return;
+    const k = ev.key.toLowerCase();
+    if (k === "s") savePng();
+    else if (k === "p") saveSnp(false);
+    else if (k === "t") saveSnp(true);
+    else if (k === "r") refresh();
+    else if (k === "1") { zoom = "1"; applyZoom(); }
+    else if (k === "2") { zoom = "2"; applyZoom(); }
+    else if (k === "f") { zoom = "fit"; applyZoom(); }
+  });
+
+  // ---------- stats ----------
+  setInterval(() => {
+    $("sUpd").textContent = st.upd; $("sKbs").textContent = (st.bytes / 1024).toFixed(st.bytes < 10240 ? 1 : 0);
+    $("sTaps").textContent = st.taps; $("sRes").textContent = st.resync;
+    st.upd = 0; st.bytes = 0;
+  }, 1000);
+
+  // ---------- start ----------
+  if (!("serial" in navigator)) {
+    $("unsupported").classList.add("show"); $("btnConnect").disabled = true;
+    placeholder("Open this file in Chrome or Edge");
+    log("Web Serial isn't available in this browser", "e");
+  } else {
+    navigator.serial.addEventListener("disconnect", (ev) => { if (port && ev.target === port) disconnect(true); });
+    window.addEventListener("beforeunload", () => { if (writer && live) { try { writer.write(Uint8Array.from(LIVE_OFF)); } catch (_) {} } });
+    log("Ready. Click Connect.");
+  }
+  window.__companion = { st, px };   // used by tests
+})();
+</script>
+</body>
+</html>
